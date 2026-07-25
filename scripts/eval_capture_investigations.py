@@ -120,6 +120,10 @@ def main() -> None:
     # to the ones the failed run saw.
     ap.add_argument("--only", default=None,
                     help="comma-separated tickers: run only these rows of the sample")
+    # ADR-16 A/B: route the GENERATOR model (judge stays Sonnet — the correctness
+    # backstop is never the variable under test). Default None = loop DEFAULT_MODEL.
+    ap.add_argument("--model", default=None,
+                    help="generator model override, e.g. claude-haiku-4-5-20251001")
     args = ap.parse_args()
 
     import anthropic
@@ -158,10 +162,12 @@ def main() -> None:
             tag = f"[{i}/{len(rows)} r{run_index}/{repeat}]" if repeat > 1 else f"[{i}/{len(rows)}]"
             t0 = time.time()
             try:
-                run_branch(branch, flag, generator, _registry(), judge, system=SYSTEM, max_seconds=240)
+                run_branch(branch, flag, generator, _registry(), judge, system=SYSTEM,
+                           max_seconds=240, model=args.model)
                 r = branch.result
                 rec = {
                     "trace_id": trace_id,
+                    "generator_model": args.model or "default",
                     "run_index": run_index,
                     "ticker": flag.ticker, "calendar_quarter": row["calendar_quarter"],
                     "report_date": rd.isoformat(), "branch_id": branch.id,

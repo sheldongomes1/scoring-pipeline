@@ -1203,3 +1203,124 @@ its socket until the process exits; per-run that is bounded by the turn count, a
 alternative (a hung eval) is strictly worse. The tracker still logs which operation ate
 the budget, so leaked-call diagnosis stays possible. One thread per call is spawned
 only when `max_seconds` is set (network runs), never in unit tests.
+
+## ADR-21: Per-claim answer-support (C-lite) — decompose the judgment, not the architecture
+
+**Date:** 2026-07-25
+**Status:** Accepted — implementing (schema v2 of `submit_grounding` + rubric surgery)
+
+**Context:** The offline replay harness re-judged the 18 captured ADR-18 transcripts 3×
+each: **9/18 flip the gate on identical input**, and the flips are bimodal —
+`violations=[0,0,3]`, `[3,0,3]` — the head either finds nothing or conjures 3–4
+violations at once. Diagnosis: a monolithic "assess every claim" prompt lets the model
+sample a critical-or-approving STANCE early and confirmation-bias the rest of the pass.
+Flip content confirms the measured over-reach classes: period FRAMING of
+correctly-labeled values (PANW "prior quarter/year" wording), rounding differences
+(5.2% vs 5.24%), causal-attribution framing, arithmetic complements, and premise
+restatement (the flag's own "elevated leverage"). Genuine catches (INSM r2's
+misidentified preceding quarter) must keep gating. Separately: violation strings
+sometimes arrive character-stuttered ("debdeb'debt", "actualal") and ride into the
+repair loop as garbled generator feedback.
+
+**Decision:** Stage 1 of a measured ladder. Keep ONE model call; change the OUTPUT
+contract: the judge must enumerate the answer's factual claims and classify EACH as
+`supported` / `violation` / `advisory` with a per-claim evidence basis. The gate stays
+deterministic in code: any violation-classed claim fails; empty/missing enumeration
+fails closed; a claim with a missing/unknown classification is a violation (fail
+closed); a top-level `supported` bool must agree with the absence of violation-classed
+claims (disagreement fails closed — ADR-19's cross-check preserved). Rubric surgery
+rides in the per-claim criteria: violations = absent-and-not-derivable figures, quotes
+in no passage, contradicted claims, PERIOD ERRORS (misidentified/mispaired periods),
+magnitude misrepresentation beyond rounding. Advisories now explicitly include the five
+measured over-reach classes: single-step arithmetic identities + rounding; period
+framing of correctly-dated values; causal-attribution framing over supported facts
+(causality is the C head's job); premise restatement — the head now receives the
+investigation predicate as CONTEXT, labeled "externally given, not a claim to verify"
+(closes the PANW premise punishment, which needed information the head never had).
+`max_tokens` 1024→2048 (per-claim output is longer; ADR-18's truncation lesson).
+
+**The ladder (agreed):** (1) this — replay 3×, compare to the 9/18 baseline; (2) if
+variance persists, 3 parallel votes with majority PER CLAIM — voting on decomposed
+judgments does not entrench stance the way voting on holistic ones does; (3) full
+multi-call claim decomposition only if measurements demand it.
+
+**Alternatives considered:** (a) Rubric surgery alone on the monolithic prompt —
+rejected: ADR-19 was exactly that intervention class and its outcome prediction
+("INSM stops flipping") was refuted by measurement. (b) Majority-of-3 over the
+holistic head first — rejected: voting reduces variance but converges on the
+estimator's bias, and the bias is measured (premise punishment fired 2/3 live runs —
+a panel gates it 2-1). (c) Full multi-call decomposition (separate extractor + N
+per-claim verifications) — deferred: a stochastic extractor that misses a claim leaks
+it straight to trusted, reintroducing the false-trusted channel ADR-19 closed; only
+justified if single-call decomposition measurably fails. ADR-18 already itemized
+key_evidence, so the marginal value of external extraction is small.
+
+**Consequences:** The stochastic surface shrinks from one holistic verdict to per-claim
+classifications that must each cite a basis — stance has less room to color a judgment
+that is forced to walk the claims. Shorter per-claim strings also shrink the
+garbled-output surface (no detection logic added; tracked separately). Schema v2 is a
+breaking change to the `submit_grounding` contract: scripted payloads in tests migrate;
+`_check_answer_support` gains a `context` param (threaded from `evaluate`'s predicate);
+the (ok, violations, advisories) return contract is UNCHANGED so loop/DTO/eval are
+untouched. Testable prediction, falsifiable on the replay harness for ~$1: pure judge
+churn drops from 9/18 toward ≤3/18, INSM r2-class period errors still gate, and
+STX-arithmetic / PANW-premise cases replay as advisories.
+
+**Amended 2026-07-25 (post-measurement, two iterations on the replay harness):**
+(1) `max_tokens` 2048 was catastrophically short for per-claim output — 15/18
+transcripts truncated to an EMPTY claims payload, and the fail-closed rule turned
+deterministic truncation into fake "stable" verdicts (4/18 churn that measured the
+truncation, not the judge). Now 8192 + `stop_reason=max_tokens` returns a NAMED
+mechanical failure, never a graded verdict. (2) The summary `supported` bool is
+REMOVED from the schema: measured on PANW r3, the model classified every claim
+supported/advisory then set supported=false — holistic stance re-entering through a
+one-bit channel; the gate is claims-only. (3) Period-wording ruling (user call,
+option b): a stated calendar relation the evidence dates contradict ("sequential",
+"immediately preceding quarter", "prior year") GATES even with dates printed —
+analysts read those words as calendar claims; precise wording ("the preceding filed
+10-Q") is the generator's job. FINAL step-1 numbers (clean grid, 0 errors/trunc):
+pure judge churn 9/18 → 6/18 (prediction of ≤3/18 MISSED); stable-passes 3 → 8;
+INSM r2 genuine catch gates 3/3; STX arithmetic passes 3/3; PANW r3 "prior year"
+gates 3/3 on identical grounds (the LIVE judge had passed it — the calibrated head
+is now more correct than the production run it replayed). All 6 residual churners
+flip on 0↔1 borderline claims → ladder step 2 (per-claim-vote independence) is
+triggered per the agreed condition.
+
+**Amended 2026-07-25 (step 2b measured — ladder complete):** 3 parallel votes,
+gate-level majority (violations = union of failing votes; advisories = union of all
+votes; errored vote = fail vote, unanimous errors re-raise as an outage). Trajectory
+on the fixed 18-transcript grid: **9/18 → 6/18 (per-claim) → 3/18 (voted)** — the
+≤3/18 prediction MET at step 2; full multi-call C (step 3) not justified by
+measurement, ladder stops here. 15/18 verdicts now replay stable, and the stable
+verdicts are *more correct than the live judgments they replay*: PANW r3 and APP r3
+(live trusted) now consistently gate on real period-wording errors per the user's
+ruling; VRSK r3 and FTNT r2/r3 (live abandoned) now consistently pass — the old
+head's over-rejections. Residual: 3 borderline transcripts flip one voted verdict in
+three. Costs accepted: 3× answer-support calls per proposal (parallel — no latency
+cost; ~cents); advisory volume balloons under union (10–30/transcript) — surfacing/
+capping is a UI-layer question, flagged as follow-up (consider majority-advisories).
+NEXT: generator wording discipline ("preceding filed 10-Q" phrasing in its system
+prompt), then a LIVE repeat-eval (the live loop now contains a differently-judging
+head — live trusted-rates will shift by design); only then ADR-16.
+
+**Amended 2026-07-25 (causal boundary + given-context scope):** Two coupled fixes,
+measured together. (1) CAUSAL boundary: a causal conclusion — including the verdict
+itself when the predicate asks a causal question — is at most an advisory provided
+every component fact and cited mechanism is supported; grounding checks COMPONENTS,
+the confirm-head grades SUFFICIENCY (the ADR-6 division of labor, finally applied to
+causality). Gate only when a component is absent/contradicted or the mechanism
+appears nowhere in evidence. (2) GIVEN-CONTEXT scope: `evaluate` gains
+`given_context` (the full run_branch task = flag summary + predicate; loop passes
+it) — the VRSK DEPI case showed the premise blind spot recurs at every context
+boundary: we fixed it for the predicate (PANW), then the judge gated the flag's own
+Beneish driver (DEPI=1.008, present in the flag's key_question) as a fabricated
+figure, punishing the generator for honestly caveating an input it couldn't drill
+into. Rule: externally-given figures may be restated/caveated without evidence
+support; the judge verifies what the answer asserts BEYOND the givens. Replay
+context deliberately mirrors the LIVE task shape (flag summary + predicate only —
+proposer hypothesis/rationale are NOT givens; proposer figures are not ground
+truth). MEASURED (fixed grid, 3×): churn 2/18; VRSK r1 flipped to stable-PASS 3/3;
+all three verified-genuine catches (INSM r2 period error, PANW r3 "prior year",
+APP r3 "immediately preceding") still gate 3/3 — the release is scoped, not a
+loosening. Final state: 13/18 stable-pass, 3/18 stable-fail (all verified genuine),
+2/18 single-wobble borderline. CALIBRATION CLOSED; next gate is ADR-16.

@@ -566,3 +566,151 @@ the lesson body. Chronological order.
 - Post angle: "We ran our AI agent's eval three times on identical inputs. Every single
   case flipped verdicts at least once. The scary part: any one of those runs, alone,
   would have looked like a clean measurement."
+
+## 2026-07-25 — Truncation impersonated stability: consistency is not correctness
+- Situation: first replay of the ADR-21 per-claim head showed churn dropping 9/18 →
+  4/18 — apparently a win. Inspection of the violation texts showed 15/18 transcripts
+  had replays failing with "no claims enumerated": at max_tokens=2048 the per-claim
+  enumeration truncated to an empty payload, and the fail-closed rule graded the
+  mechanical failure as a stable fail — every time, identically.
+- What broke / what I assumed: I read a stability metric as a judgment property when
+  it was a truncation property. Deterministic failure is perfectly stable; a churn
+  metric cannot tell "the judge consistently agrees" from "the pipe consistently
+  breaks". Also a repeat of the ADR-18 lesson INSIDE the judge: per-claim output
+  scales with the answer's claim count, so the old headroom heuristic (2× prose) was
+  structurally wrong for enumerations.
+- Lesson: every quality metric needs a companion integrity check on the mechanism
+  producing it (here: zero empty-claims / zero truncations before churn is even
+  read). And mechanical failures must be NAMED in the output ("head truncated"),
+  never allowed to impersonate a graded verdict — an impersonated verdict poisons
+  both the gate and the measurement of the gate.
+- Fix / rework: max_tokens 8192; `stop_reason=max_tokens` returns a named unusable-
+  verdict failure (a truncated forced tool call can carry a PARTIAL claims list —
+  grading it would silently skip tail claims, a false-trusted channel); regression
+  test; replay summary now checks empty/truncated counts first.
+- Post angle: "Our AI judge got more consistent overnight. Turned out we'd made it
+  consistently unable to speak — and our metric couldn't tell the difference.
+  Stability metrics measure the loudest failure mode, not the one you care about."
+
+## 2026-07-25 — Stance leaked back through a one-bit summary field
+- Situation: ADR-21 moved the judge from a holistic verdict to per-claim
+  classifications specifically to kill stance-driven bimodality — but kept a summary
+  `supported` bool "as a consistency cross-check". PANW r3 then failed 3/3 replays
+  with "supported bool disagrees with claims": the model classified every single
+  claim as supported/advisory, then set supported=false anyway.
+- Lesson: if you remove a model's holistic output channel because it carries stance,
+  do not leave a smaller holistic channel behind — the stance will route through
+  whatever aperture remains, and a fail-closed cross-check wired to it converts mood
+  into gate decisions. A summary field over decomposed judgments carries no
+  information the parts don't already carry; it can only carry mood.
+- Fix / rework: bool deleted from the schema; the gate is computed in code from the
+  claims alone. Regression test asserts stray bools in EITHER direction change
+  nothing.
+- Post angle: "We rebuilt our AI judge to rule claim-by-claim instead of by gut
+  feeling. It kept a yes/no summary field — and its gut feeling moved in there. If
+  you evict vibes from the verdict, don't leave them a checkbox."
+
+## 2026-07-25 — A measured ladder beat both the big rewrite and the quick patch: 9 → 6 → 3
+- Situation: judge verdict churn measured at 9/18 on fixed transcripts. Three candidate
+  fixes argued from the armchair: rubric wording (cheap, had already failed once as
+  ADR-19), majority voting (entrenches bias), full claim-decomposition architecture
+  (root-cause but reintroduces a false-trusted leak via a stochastic extractor). The
+  user pushed back on the recommended A+B pairing with "is doing C first the right
+  thing?" — the answer turned out to be a LADDER, not a choice: single-call per-claim
+  decomposition first (C's forcing function without C's extraction leak), independence
+  voting only if variance persisted, full C only if measurements demanded it.
+- What happened: step 1 (per-claim + rubric surgery + predicate-as-context) took churn
+  9/18 → 6/18 and changed its SHAPE — stance clumps of 3-4 violations became single
+  borderline claims wobbling. Step 2 (3 votes, gate-level majority) absorbed exactly
+  that wobble: 3/18, prediction met, step 3 never built. Each rung cost ~$1-3 to
+  falsify on the offline replay harness; each rung's result picked the next rung.
+- Lesson: when fixes compete, sequence them by what each rung's MEASUREMENT tells you
+  about the next, and pre-commit the escalation condition — "if variance persists" is
+  an experiment plan, "let's try voting too" is thrashing. Also: voting composes with
+  decomposition differently than with holistic judgment — after decomposition removed
+  stance, majority voting stabilized noise instead of entrenching bias; order matters.
+- Bonus finding: the calibrated head is MORE CORRECT than the live history it
+  replayed — two live-trusted runs consistently gate on real wording errors, three
+  live-abandoned runs consistently pass. Stability and correctness improved together
+  because the rubric got sharper, not just the sampling steadier.
+- Post angle: "Our AI judge flipped verdicts on 9 of 18 identical re-runs. We fixed it
+  in two $2 experiments instead of one big rewrite — and the second experiment's
+  design came from the first one's failure shape. Ladders beat leaps when each rung is
+  falsifiable."
+
+## 2026-07-25 — ADR-5's information hiding paid for the whole calibration
+- Situation: the entire judge calibration — three rubric iterations, two schema
+  versions, a voting layer — ran OFFLINE against 18 captured transcripts for roughly
+  $10 total, no live investigations spent.
+- Why it was possible: ADR-5 (weeks earlier) split result visibility — the generator
+  sees answers, the judge gets receipts. A consequence nobody designed for: the
+  judge's entire input is two serializable values (answer string + evidence view), so
+  any historical judgment is replayable from a capture file by a 100-line harness
+  (`scripts/replay_judge_answer_support.py`, subclass overrides `_view` to identity).
+  A judge that read live conversation state would have required a full investigation
+  re-run per rubric iteration — ~$15 and an hour per data point instead of ~$1 and
+  four minutes.
+- Lesson: information-hiding decisions compound. Narrow, serializable interfaces
+  don't just decouple components — they make every downstream component independently
+  replayable, and replayability is what turns tuning from spend into experiments.
+  When designing a judge/evaluator, make its input a VALUE, not a view into live
+  state; the eval loop you get for free later is worth more than the design cost.
+- Post angle: "We tuned our AI judge through five iterations for $10. The enabling
+  decision was made weeks earlier for a different reason: the judge reads immutable
+  receipts, not the live conversation. Narrow interfaces quietly buy you replay — and
+  replay turns tuning into science."
+
+## 2026-07-25 — Live confirmation of the calibration, and a suspend-shaped hole in "hard" deadlines
+- Situation: live 18-run repeat-eval through the full calibrated stack (wording-
+  disciplined generator, per-claim 3-vote judge, hard deadlines). Ticker-level
+  stability 0/6 → 4/6; PANW and APP — the two wording-error tickers — went from
+  churning to resolved/TRUSTED 3/3 each: the generator stopped writing the claims
+  the judge now rejects, closing the loop at the source. Trusted 8/18 raw.
+- The wrinkle: three consecutive runs (STX r2 649.7s/0 tools, VRSK r2 1352.2s/
+  0 tools, FTNT r2 connection error) hit a network-outage/suspend window. Two
+  exceeded the 240s "true upper bound" in WALL time: `Thread.join(timeout)` — like
+  time.monotonic() — runs on CLOCK_MONOTONIC, which stops during system suspend. A
+  laptop sleeping mid-call stretches every monotonic deadline in wall-clock terms.
+  The guard held in monotonic time; the wall clock disagreed.
+- Lesson: "hard deadline" has a third layer beyond cooperative-vs-socket: which
+  CLOCK. Monotonic bounds compute time, not calendar time; unattended evals on
+  suspendable machines need either wall-clock cross-checks or to run where suspend
+  cannot happen. Also: environmental failures cluster in TIME, not by ticker —
+  consecutive r2s failing across three different tickers is the network's
+  fingerprint, not the system's.
+- Residual calibration frontier, logged for next round: VRSK r1's rejections are all
+  "causal conclusion overreaches" — but the branch PREDICATE is itself causal ("is
+  the signal driven by X rather than Y?"). A judge that gates causal answers to
+  causal questions makes those branches unresolvable; the confirm-head, not the
+  grounding gate, is where causal sufficiency belongs. Next boundary to calibrate.
+- Post angle: "We gave our AI agent a hard 4-minute timeout. A run still took 22
+  wall-clock minutes — the laptop went to sleep, and monotonic clocks sleep with it.
+  Even 'unfoolable' deadlines depend on which clock you asked."
+
+## 2026-07-25 — The judge gated the flag's own signal: context blind spots recur at every boundary
+- Situation: after the causal-boundary rubric fix, VRSK r1 STILL failed 3/3 replays.
+  Inspection showed the dominant violation was "DEPI=1.008 appears nowhere in the
+  evidence" — but DEPI=1.008 is the flag's own Beneish driver, present in the
+  key_question the system handed the generator. The generator had honestly caveated
+  that it couldn't drill into the signal ("the useful-life schedule behind the DEPI
+  signal was not retrievable") — and was punished for the honesty.
+- The pattern: this is the THIRD occurrence of the same blind-spot shape. ADR-5's
+  receipts-only judge couldn't see tool schemas (gated the generator describing its
+  own tools); then couldn't see the predicate (gated PANW restating the flag's
+  premise); then couldn't see the flag summary (gated VRSK citing the flag's own
+  driver). Each fix widened the context one boundary; each next boundary reproduced
+  the bug. The general rule, finally: the judge must see EVERYTHING the system gave
+  the generator — the full task — labeled as externally given; it verifies only what
+  the answer asserts BEYOND the givens. Care at the edge: proposer-model output
+  (hypothesis/rationale) is NOT a given — model text is not system ground truth.
+- Lesson: information-hiding architectures (ADR-5) need an explicit inventory of
+  what the hidden party was GIVEN vs what it PRODUCED — the verifier needs the full
+  givens or it will punish honest references to them, and the punishments surface
+  one context-boundary at a time, each looking like a fresh bug.
+- Fix / rework: `Judge.evaluate(given_context=task)`; head prompt labels the givens;
+  causal components-vs-sufficiency split landed in the same pass. Grid: churn 2/18,
+  VRSK r1 stable-pass, all three verified-genuine catches still gate 3/3.
+- Post angle: "Our AI fact-checker rejected the investigator for citing the exact
+  number the system itself put in the assignment brief. Verifiers don't just need
+  the evidence — they need to know what the worker was HANDED, or honesty reads as
+  hallucination."

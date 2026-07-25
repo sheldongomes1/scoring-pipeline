@@ -46,9 +46,25 @@
 >   live-trusted wording errors now gate; VRSK r3 / FTNT r2/r3 live
 >   over-rejections now pass). 40 judge tests. Follow-up flagged: advisory
 >   volume under union (10–30/transcript) — consider majority-advisories at
->   the UI layer. NEXT: generator wording discipline ("preceding filed 10-Q"
->   phrasing) in its system prompt; LIVE repeat-eval (trusted-rates will shift
->   by design — the head judges differently now); ONLY then ADR-16 Haiku A/B. Still open: deterministic UI layer
+>   the UI layer. WORDING DISCIPLINE SHIPPED (loop task message — the one seam
+>   all callers flow through). LIVE REPEAT-EVAL DONE
+>   (`output/investigator_eval_outputs_adr21_r3.json`): ticker stability
+>   0/6 → 4/6; PANW & APP (the wording-error tickers) now resolved/TRUSTED 3/3
+>   each — the generator stopped writing the claims the judge rejects; trusted
+>   8/18 raw (8/15 excluding an environmental window: STX r2/VRSK r2/FTNT r2
+>   hit a network-outage/suspend stretch — Thread.join deadlines run on
+>   CLOCK_MONOTONIC, which stops during suspend, so 240s monotonic = up to
+>   1352s wall; see lessons). CAUSAL BOUNDARY + GIVEN-CONTEXT DONE
+>   (ADR-21 final amendment): causal conclusions advisory when components
+>   supported (grounding checks components, confirm-head grades sufficiency);
+>   `evaluate(given_context=task)` — the VRSK DEPI case was the premise blind
+>   spot at the next boundary (judge gated the flag's own Beneish driver as
+>   fabricated; third occurrence of the shape — see lessons). Grid: churn
+>   2/18, VRSK r1 stable-PASS 3/3, all three verified-genuine catches still
+>   gate 3/3. Final head state: 13/18 stable-pass / 3/18 stable-fail (all
+>   genuine) / 2/18 borderline wobble. **CALIBRATION CLOSED.** NEXT: ADR-16
+>   Haiku A/B with repeats (VRSK should now resolve trusted live); remaining:
+>   STX/FTNT cap tuning; INSM one flip. Still open: deterministic UI layer
 >   (verdict card, number formatting, evidence collapsing, humanized step feed —
 >   mojibake fixed); STX/FTNT never converge at cap (cap tuning); interview
 >   (deferred); feature_keys.json upstream drift; EDGAR total_debt caveat.

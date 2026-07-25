@@ -193,6 +193,8 @@ def run_branch(
     *,
     system: str = "",
     max_seconds: float | None = None,   # wall-clock guard, passed through (eval #2)
+    model: str | None = None,           # generator model override (ADR-16 A/B routing);
+    #                                     None = loop DEFAULT_MODEL
 ) -> Branch:
     """Steer into one branch: run the EXISTING loop with the branch's predicate.
 
@@ -204,9 +206,10 @@ def run_branch(
         f"Flagged filing: {flag.ticker} {flag.form} @ {flag.report_date}. {flag.summary}\n"
         f"Investigate this specific hypothesis and resolve it:\n{branch.predicate}"
     )
+    kwargs = {} if model is None else {"model": model}
     result = run_investigation(
         generator, registry, task, judge=judge, predicate=branch.predicate,
-        system=system, max_seconds=max_seconds,
+        system=system, max_seconds=max_seconds, **kwargs,
     )
     branch.result = result
     branch.status = _STATUS_FROM_REASON.get(result.reason, BranchStatus.INCONCLUSIVE)

@@ -62,9 +62,43 @@
 >   fabricated; third occurrence of the shape — see lessons). Grid: churn
 >   2/18, VRSK r1 stable-PASS 3/3, all three verified-genuine catches still
 >   gate 3/3. Final head state: 13/18 stable-pass / 3/18 stable-fail (all
->   genuine) / 2/18 borderline wobble. **CALIBRATION CLOSED.** NEXT: ADR-16
->   Haiku A/B with repeats (VRSK should now resolve trusted live); remaining:
->   STX/FTNT cap tuning; INSM one flip. Still open: deterministic UI layer
+>   genuine) / 2/18 borderline wobble. **CALIBRATION CLOSED.** ADR-16 A/B LAUNCHED
+>   (`--model` routing added to run_branch + capture; committed 1f01e36/701bb23).
+>   OPUS ARM COMPLETE — best live result yet: **trusted 13/18** (was 8/18 pre-
+>   causal-fix, 6/18 pre-calibration), 13 resolved/4 capped/1 abandoned, 4/6
+>   stable; VRSK resolves trusted 2/3 (DEPI given-context fix confirmed live),
+>   FTNT resolves 2/3 (previously always capped), INSM 3/3; only STX still
+>   always caps; latency avg 143s. HAIKU ARM INCOMPLETE — credits exhausted
+>   (3rd time) after 4 runs: PANW resolved/trusted 3/3 (matches Opus), INSM r1
+>   capped. HAIKU ARM COMPLETED (after 3rd
+>   top-up; spliced, INSM r1 pre-outage run kept). **ADR-16 CLOSED — NO-GO:**
+>   trusted 8/18 (Haiku) vs 13/18 (Opus), gap ≫ 2/18 noise floor; Haiku fails
+>   ABANDONED-heavy (8 vs 1 — yield collapse, zero false-trusted: enforcement
+>   thesis half-confirmed); latency IDENTICAL (145s vs 143s — faster tokens
+>   spent on more tools 11.7 vs 8.3 + repairs). Keep claude-opus-4-8
+>   generator. Texture: Haiku beat Opus on FTNT 3/3; collapsed on VRSK 0/3.
+>   ALL CALIBRATION-ERA GATES NOW CLOSED. DETERMINISTIC UI LAYER
+>   COMPLETE (2026-07-25, Opus 4.8 agent in redink-ui; verified: tsc 0 errors,
+>   49/49 vitest, build clean): verdict card (state-specific untrusted
+>   banners: capped=gray budget-exhausted / abandoned=red not-verified),
+>   LIMITATIONS block, lib/format.ts pure formatting primitives (3-sig-fig
+>   ratios, M/B currency, %-features, status-aware nulls, ~30 assertions),
+>   evidence preview-5+disclosure, humanized feature/section names, SSE step
+>   feed persists as collapsed step log, advisories as default-closed Judge
+>   notes (first-12). SSE was already wired end-to-end with POST fallback.
+>   redink-ui changes UNCOMMITTED (that repo's tree also carries older
+>   pending work). **v1 PRODUCT-COMPLETE — VISUAL PASS DONE (2026-07-25, claude-in-chrome):**
+>   graph/step-feed/abandoned-state/trusted-card all verified live in the
+>   browser; the pass CAUGHT an 11-day-stale prod deploy (rev 00006 of
+>   2026-07-14 — pre-ADR-18/19/20/21!) → user-approved redeploy, rev 00007
+>   now serves the calibrated judge; ZS 2023-Q4 h1 then resolved
+>   grounded/refuted/trusted in 112s with the full verdict card (formatted
+>   $1.24B/-7.79 values, LIMITATIONS block incl. skipped-fiscal-period
+>   wording, status-aware "unavailable", grouped evidence). PUNCH LIST: the
+>   abandoned-state draft body renders raw markdown (##/**/backticks) —
+>   strip or lightly render; investigator UI committed in redink-ui 6628e18.
+>   Remaining (v2/optional): STX cap tuning; interview (deferred);
+>   feature_keys drift; EDGAR total_debt caveat; difficulty-routed generator. Still open: deterministic UI layer
 >   (verdict card, number formatting, evidence collapsing, humanized step feed —
 >   mojibake fixed); STX/FTNT never converge at cap (cap tuning); interview
 >   (deferred); feature_keys.json upstream drift; EDGAR total_debt caveat.

@@ -1324,3 +1324,31 @@ all three verified-genuine catches (INSM r2 period error, PANW r3 "prior year",
 APP r3 "immediately preceding") still gate 3/3 — the release is scoped, not a
 loosening. Final state: 13/18 stable-pass, 3/18 stable-fail (all verified genuine),
 2/18 single-wobble borderline. CALIBRATION CLOSED; next gate is ADR-16.
+
+## ADR-16 closeout (2026-07-25): A/B measured — NO-GO on Haiku; keep Opus generator
+
+**The gate ran** (18 runs/arm, same cohort, same calibrated Sonnet judge — per-claim,
+3-vote, causal+given-context; judge noise floor ~2/18 known from the replay grid).
+**Result: trusted 13/18 (Opus) vs 8/18 (Haiku)** — a 5-run gap, far above noise.
+Terminal states: Opus 13 resolved/4 capped/1 abandoned; Haiku 8/2/8 — Haiku's failure
+mode is ABANDONED (judge rejection surviving the repair loop) 8× vs 1×.
+
+**The architecture claim held exactly halfway, and the half matters:** the judge
+caught every Haiku mis-statement — nothing false shipped as trusted (the enforcement
+thesis CONFIRMED). But enforcement cannot make a cheaper generator produce groundable
+answers: Haiku's cost was not wrong answers, it was abandoned investigations — a
+yield collapse, not a correctness leak.
+
+**The expected wins evaporated end-to-end:** latency 143s vs 145s — IDENTICAL. Haiku's
+faster tokens were fully consumed by more tool calls (8.3 → 11.7 avg) and repair
+cycles; end-to-end latency is turns × speed, and the cheaper model bought more turns.
+Cost savings similarly diluted: the 3-vote Sonnet judge dominates spend per run.
+
+**Texture worth remembering:** Haiku matched Opus on PANW (3/3) and BEAT it on FTNT
+(3/3 trusted vs 2/3 — the extra tool calls converged where Opus once capped), but
+collapsed on VRSK (0/3), APP (1/3), INSM (1/3). Difficulty-routed generators remain a
+future option; not now.
+
+**Decision: keep claude-opus-4-8 as the generator. ADR-16 CLOSED by measurement.**
+Gemini Flash stays rejected a fortiori. Revisit only with a materially better cheap
+model or a difficulty router.

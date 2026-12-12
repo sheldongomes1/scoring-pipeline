@@ -714,3 +714,29 @@ the lesson body. Chronological order.
   number the system itself put in the assignment brief. Verifiers don't just need
   the evidence — they need to know what the worker was HANDED, or honesty reads as
   hallucination."
+
+## 2026-07-25 — The judge held; the yield didn't: what enforcement can and cannot buy
+- Situation: ADR-16's bet — "the generator doesn't need to be the smartest model
+  because correctness is enforced downstream" — finally A/B-tested (18 runs/arm,
+  identical calibrated judge, known ~2/18 noise floor). Haiku: trusted 8/18 vs Opus
+  13/18; abandoned 8 vs 1; latency IDENTICAL (145s vs 143s).
+- What the bet got right: not one Haiku error shipped as trusted — the integrity
+  gate, per-claim head, and repair loop caught everything. The enforcement thesis is
+  confirmed: a weaker generator cannot corrupt the product.
+- What it got wrong: enforcement is a filter, not a lift. A generator that writes
+  claims the judge must reject doesn't produce cheap wrong answers — it produces
+  expensive NOTHING (abandoned runs after burned repair turns). And the latency win
+  evaporated: end-to-end time is turns × token-speed, and the cheaper model spent its
+  speed on more tool calls and repair cycles. Cheap models change the failure
+  distribution, not the failure rate — from "wrong" to "empty-handed".
+- Lesson: when a quality gate backstops a component, downgrading that component
+  converts quality risk into YIELD risk — measure throughput of trusted output, not
+  just correctness of what survives. An A/B behind an enforcing judge must compare
+  trusted-rate, not error-rate; error-rate will always look fine.
+- The measurement infrastructure earned this decision in one afternoon: churn floor
+  from the replay grid made a 5-run gap legible as signal, and the whole question —
+  blocked for 11 days — closed for ~$25 of API calls.
+- Post angle: "We tested a 10x-cheaper model behind our AI fact-checker. It never
+  shipped a wrong answer — the checker caught everything. It also finished 40% fewer
+  investigations and ran just as slow: speed spent on extra retries. Quality gates
+  turn model downgrades into yield problems, and yield is the number nobody A/Bs."

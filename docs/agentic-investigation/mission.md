@@ -56,6 +56,10 @@ same system.
 
 ## Source material
 
-- `query-disambiguation.md` (repo root) — Isaac Flath session notes.
+- `query-disambiguation.md` — Isaac Flath session notes. **Not committed:** the
+  file is ~784 KB of talk notes with inline images, so it is kept only in
+  Sheldon's local working copy (repo root, untracked). The core thesis it
+  contributed is quoted in Goal 1 above; ask Sheldon for the file if you need
+  the full examples (Lovable, Spiral, Codex, Paper Finder, deep research).
 - `explanations/analyst_actions_prompt.py` — the "what would escalate" producer.
 - `scripts/orchestrate.py` — the existing workflow (the contrast case).

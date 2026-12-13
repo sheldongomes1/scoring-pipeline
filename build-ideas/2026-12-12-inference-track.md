@@ -25,6 +25,11 @@ you built, not a toy.
 | Fan-out driver (spends real tokens) | `scripts/investigate_fanout.py` |
 | Prompt caching | none: no `cache_control` anywhere in `investigator/` or `service/` |
 
+## How each study block runs
+`inference-track/tutor-protocol.md`: pretest, spaced review, confidence ratings, and the cheat sheet,
+mistakes log and interview lines that build up through the course. Start a session with
+"inference block, day N".
+
 ## Steps (one worksheet each in `inference-track/`)
 | # | Date | Course topic | Worksheet | Output |
 |---|---|---|---|---|
